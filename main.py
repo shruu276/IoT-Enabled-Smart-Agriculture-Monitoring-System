@@ -1,6 +1,6 @@
 import os
 import sys
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify, request, send_file
 from python_simulation.simulator import AgricultureSimulator
 
 app = Flask(__name__)
@@ -37,6 +37,15 @@ def control_pump():
     elif pump_cmd == "OFF":
       sim.set_pump(False, "User override from dashboard")
       
+  if "light_led" in data and sim.control_mode == "MANUAL":
+    light_cmd = data["light_led"].upper()
+    if light_cmd == "ON" and not sim.grow_light_state:
+      sim.grow_light_state = True
+      sim.add_log("Actuator", "Grow Light turned ON | Manual override")
+    elif light_cmd == "OFF" and sim.grow_light_state:
+      sim.grow_light_state = False
+      sim.add_log("Actuator", "Grow Light turned OFF | Manual override")
+      
   return jsonify(sim.get_telemetry())
 
 @app.route('/api/refill', methods=['POST'])
@@ -52,6 +61,13 @@ def change_weather():
     if weather in ["NORMAL", "HEATWAVE", "RAIN"]:
       sim.set_weather(weather)
   return jsonify(sim.get_telemetry())
+
+@app.route('/api/download_csv', methods=['GET'])
+def download_csv():
+  if os.path.exists(sim.csv_path):
+    return send_file(sim.csv_path, mimetype='text/csv', as_attachment=True, download_name='sensor_log.csv')
+  else:
+    return jsonify({"error": "Log file not found"}), 404
 
 def main():
   # Start the background simulator thread

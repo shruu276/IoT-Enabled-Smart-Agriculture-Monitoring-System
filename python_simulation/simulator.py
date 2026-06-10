@@ -23,6 +23,7 @@ class AgricultureSimulator(threading.Thread):
     
     # States
     self.pump_state = False
+    self.grow_light_state = False
     self.control_mode = "AUTO" # "AUTO" or "MANUAL"
     
     # Simulation overrides
@@ -89,6 +90,7 @@ class AgricultureSimulator(threading.Thread):
       "light": int(self.light_intensity),
       "water": int(self.water_level),
       "pump": "ON" if self.pump_state else "OFF",
+      "light_led": "ON" if self.grow_light_state else "OFF",
       "mode": self.control_mode,
       "weather": self.weather_condition,
       "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -159,6 +161,16 @@ class AgricultureSimulator(threading.Thread):
           # Soil is wet (ADC < 1000)
           if self.pump_state:
             self.set_pump(False, f"Soil wet ({int(self.soil_moisture)} ADC < {self.SOIL_WET_THRESHOLD})")
+            
+        # Grow Light Automation
+        if self.light_intensity < 500:
+          if not self.grow_light_state:
+            self.grow_light_state = True
+            self.add_log("Actuator", f"Grow Light turned ON | Reason: Low Ambient Light ({int(self.light_intensity)} ADC)")
+        else:
+          if self.grow_light_state:
+            self.grow_light_state = False
+            self.add_log("Actuator", f"Grow Light turned OFF | Reason: Sufficient Ambient Light ({int(self.light_intensity)} ADC)")
 
       # 5. Alert Trigger Logs
       if self.soil_moisture > 3000:

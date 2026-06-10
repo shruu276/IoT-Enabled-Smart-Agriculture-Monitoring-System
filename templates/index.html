@@ -139,11 +139,26 @@
             </label>
           </div>
 
-          <!-- Refill Action -->
-          <div class="switch-group" style="border: none; padding: 0; background: transparent;">
-            <button class="btn btn-refill" id="btn-refill">
-              <i class="fa-solid fa-fill-drip"></i> Refill Water Reservoir
+          <!-- Grow Light Switch -->
+          <div class="switch-group">
+            <div class="switch-label">
+              <h4>Greenhouse Grow Light</h4>
+              <p id="light-label-desc">Managed by ambient brightness sensor</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="light-checkbox" disabled>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="switch-group" style="border: none; padding: 0; background: transparent; display: flex; gap: 0.75rem;">
+            <button class="btn btn-refill" id="btn-refill" style="flex: 1.2;">
+              <i class="fa-solid fa-fill-drip"></i> Refill Reservoir
             </button>
+            <a href="/api/download_csv" class="btn" style="text-decoration: none; flex: 1;">
+              <i class="fa-solid fa-download"></i> Export CSV
+            </a>
           </div>
 
         </div>
@@ -310,6 +325,8 @@
     const modeCheckbox = document.getElementById('mode-checkbox');
     const pumpCheckbox = document.getElementById('pump-checkbox');
     const pumpLabelDesc = document.getElementById('pump-label-desc');
+    const lightCheckbox = document.getElementById('light-checkbox');
+    const lightLabelDesc = document.getElementById('light-label-desc');
     const btnRefill = document.getElementById('btn-refill');
 
     const terminalContainer = document.getElementById('terminal-logs-container');
@@ -399,13 +416,18 @@
         currentMode = data.mode;
         modeCheckbox.checked = (data.mode === "AUTO");
         pumpCheckbox.checked = (data.pump === "ON");
+        lightCheckbox.checked = (data.light_led === "ON");
 
         if (data.mode === "AUTO") {
           pumpCheckbox.disabled = true;
+          lightCheckbox.disabled = true;
           pumpLabelDesc.innerHTML = `<span style="color:var(--primary); font-weight:600;"><i class="fa-solid fa-robot"></i> Automated Control</span>: ${data.pump === 'ON' ? 'Watering' : 'Idle'}`;
+          lightLabelDesc.innerHTML = `<span style="color:var(--primary); font-weight:600;"><i class="fa-solid fa-robot"></i> Automated Control</span>: ${data.light_led === 'ON' ? 'LED ON' : 'LED OFF'}`;
         } else {
           pumpCheckbox.disabled = false;
+          lightCheckbox.disabled = false;
           pumpLabelDesc.innerHTML = `<span style="color:var(--warning); font-weight:600;"><i class="fa-solid fa-user-gear"></i> Manual Override Enabled</span>: Toggle pump`;
+          lightLabelDesc.innerHTML = `<span style="color:var(--warning); font-weight:600;"><i class="fa-solid fa-user-gear"></i> Manual Override Enabled</span>: Toggle LED`;
         }
 
         // 5. Update Sandbox Weather buttons styling
@@ -504,6 +526,23 @@
         updateDashboard();
       } catch (err) {
         console.error("Error toggling water pump:", err);
+      }
+    });
+
+    // Toggle Grow Light (Manual mode only)
+    lightCheckbox.addEventListener('change', async () => {
+      if (currentMode === "AUTO") return;
+      const targetState = lightCheckbox.checked ? "ON" : "OFF";
+      try {
+        const res = await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ light_led: targetState })
+        });
+        const updatedData = await res.json();
+        updateDashboard();
+      } catch (err) {
+        console.error("Error toggling grow light:", err);
       }
     });
 

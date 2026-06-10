@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "author": "SmartAgri IoT Project",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht", "top": -150, "left": -180, "attrs": {} },
+    { "type": "wokwi-slide-potentiometer", "id": "soil_pot", "top": 180, "left": -220, "attrs": { "value": "1500" } },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -150, "left": 180, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "water_pot", "top": 180, "left": 150, "attrs": { "value": "3000" } },
+    { "type": "wokwi-led", "id": "pump_led", "top": 40, "left": -150, "attrs": { "color": "green", "label": "Pump" } },
+    { "type": "wokwi-led", "id": "grow_led", "top": 40, "left": 150, "attrs": { "color": "blue", "label": "Grow Light" } }
+  ],
+  "connections": [
+    [ "esp:GND.1", "dht:GND", "black", [ "v0" ] ],
+    [ "esp:GND.1", "soil_pot:GND", "black", [ "v0" ] ],
+    [ "esp:GND.1", "ldr:GND", "black", [ "v0" ] ],
+    [ "esp:GND.1", "water_pot:GND", "black", [ "v0" ] ],
+    [ "esp:GND.2", "pump_led:CATH", "black", [ "v0" ] ],
+    [ "esp:GND.2", "grow_led:CATH", "black", [ "v0" ] ],
+
+    [ "esp:3V3", "dht:VCC", "red", [ "v0" ] ],
+    [ "esp:3V3", "soil_pot:VCC", "red", [ "v0" ] ],
+    [ "esp:3V3", "ldr:VCC", "red", [ "v0" ] ],
+    [ "esp:3V3", "water_pot:VCC", "red", [ "v0" ] ],
+
+    [ "esp:4", "dht:SDA", "yellow", [ "v0" ] ],
+    [ "esp:34", "soil_pot:SIG", "green", [ "v0" ] ],
+    [ "esp:35", "ldr:AO", "orange", [ "v0" ] ],
+    [ "esp:32", "water_pot:SIG", "blue", [ "v0" ] ],
+    
+    [ "esp:25", "pump_led:ANOD", "green", [ "v0" ] ],
+    [ "esp:26", "grow_led:ANOD", "blue", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
