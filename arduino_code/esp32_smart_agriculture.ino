@@ -25,6 +25,7 @@
 #define LDR_PIN 35
 #define WATER_LEVEL_PIN 32
 #define RELAY_PIN 25
+#define GROW_LIGHT_PIN 26
 
 // --- Sensor Thresholds ---
 const int SOIL_DRY_THRESHOLD = 1500;   // Value below this means dry (Analog ADC ranges 0-4095)
@@ -49,6 +50,7 @@ PubSubClient client(espClient);
 
 // --- State Variables ---
 bool pumpState = false;
+bool growLightState = false;
 bool manualOverride = false;
 unsigned long lastPublishTime = 0;
 const unsigned long publishInterval = 5000; // Publish every 5 seconds
@@ -116,6 +118,16 @@ void callback(char* topic, byte* payload, unsigned int length) {
         Serial.println("MQTT Command: Auto Control Mode");
       }
     }
+    if (doc.containsKey("light_led")) {
+      String command = doc["light_led"].as<String>();
+      if (command == "ON") {
+        manualOverride = true;
+        setGrowLight(true, "MQTT Command: Light ON");
+      } else if (command == "OFF") {
+        manualOverride = true;
+        setGrowLight(false, "MQTT Command: Light OFF");
+      }
+    }
   }
 }
 
@@ -158,6 +170,21 @@ void setPump(bool state, const char* reason) {
   client.publish(topic_status, statusMsg.c_str());
 }
 
+// Turn Grow Light ON/OFF and publish status
+void setGrowLight(bool state, const char* reason) {
+  growLightState = state;
+  // LEDs are active-HIGH in this circuit
+  digitalWrite(GROW_LIGHT_PIN, state ? HIGH : LOW);
+  
+  Serial.print("Grow Light Status Change: ");
+  Serial.print(state ? "ON" : "OFF");
+  Serial.print(" | Reason: ");
+  Serial.println(reason);
+
+  String statusMsg = state ? "LightON" : "LightOFF";
+  client.publish(topic_status, statusMsg.c_str());
+}
+
 void setup() {
   Serial.begin(115200);
   
@@ -169,6 +196,9 @@ void setup() {
   pinMode(SOIL_PIN, INPUT);
   pinMode(LDR_PIN, INPUT);
   pinMode(WATER_LEVEL_PIN, INPUT);
+  
+  pinMode(GROW_LIGHT_PIN, OUTPUT);
+  digitalWrite(GROW_LIGHT_PIN, LOW); // Default OFF
 
   // Initialize sensors
   dht.begin();
@@ -220,6 +250,17 @@ void loop() {
           setPump(false, "Auto-off: Sufficient Soil Moisture reached");
         }
       }
+      
+      // --- Automatic Grow Light Decision Logic ---
+      if (lightRaw < 1000) { // Wokwi photoresistor dark threshold
+        if (!growLightState) {
+          setGrowLight(true, "Auto-on: Ambient light below threshold");
+        }
+      } else {
+        if (growLightState) {
+          setGrowLight(false, "Auto-off: Ambient light sufficient");
+        }
+      }
     }
 
     // --- Format Data as JSON payload ---
@@ -230,6 +271,7 @@ void loop() {
     jsonDoc["light"] = lightRaw;
     jsonDoc["water"] = waterRaw;
     jsonDoc["pump"] = pumpState ? "ON" : "OFF";
+    jsonDoc["light_led"] = growLightState ? "ON" : "OFF";
     jsonDoc["mode"] = manualOverride ? "MANUAL" : "AUTO";
 
     char jsonBuffer[256];

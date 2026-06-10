@@ -16,8 +16,8 @@
     [ "esp:GND.1", "soil_pot:GND", "black", [ "v0" ] ],
     [ "esp:GND.1", "ldr:GND", "black", [ "v0" ] ],
     [ "esp:GND.1", "water_pot:GND", "black", [ "v0" ] ],
-    [ "esp:GND.2", "pump_led:CATH", "black", [ "v0" ] ],
-    [ "esp:GND.2", "grow_led:CATH", "black", [ "v0" ] ],
+    [ "esp:GND.2", "pump_led:C", "black", [ "v0" ] ],
+    [ "esp:GND.2", "grow_led:C", "black", [ "v0" ] ],
 
     [ "esp:3V3", "dht:VCC", "red", [ "v0" ] ],
     [ "esp:3V3", "soil_pot:VCC", "red", [ "v0" ] ],
@@ -29,8 +29,8 @@
     [ "esp:35", "ldr:AO", "orange", [ "v0" ] ],
     [ "esp:32", "water_pot:SIG", "blue", [ "v0" ] ],
     
-    [ "esp:25", "pump_led:ANOD", "green", [ "v0" ] ],
-    [ "esp:26", "grow_led:ANOD", "blue", [ "v0" ] ]
+    [ "esp:25", "pump_led:A", "green", [ "v0" ] ],
+    [ "esp:26", "grow_led:A", "blue", [ "v0" ] ]
   ],
   "dependencies": {}
 }
