@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Smart Agriculture Monitoring System</title>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Dynamic stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <!-- ChartJS for trends -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <div class="container">
+    
+    <!-- Header -->
+    <header>
+      <div class="title-area">
+        <h1><i class="fa-solid fa-leaf"></i> SmartAgri IoT</h1>
+        <p>Real-Time Crop Environmental & Precision Irrigation Pipeline</p>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        <span id="node-status">ESP32: Simulating Telemetry</span>
+      </div>
+    </header>
+
+    <!-- Dashboard Main Cards Grid -->
+    <div class="dashboard-grid">
+      
+      <!-- Card 1: Soil Moisture -->
+      <div class="card" id="soil-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-droplet"></i> Soil Moisture</span>
+          <span class="card-status" id="soil-status">Optimal</span>
+        </div>
+        <div class="card-value-display">
+          <span class="card-value" id="val-soil">--</span>
+          <span class="card-unit">ADC</span>
+        </div>
+        <div class="card-bar-container">
+          <div class="card-bar" id="bar-soil" style="width: 0%; background-color: var(--primary);"></div>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--text-secondary);" id="soil-desc">Wait for updates...</span>
+      </div>
+
+      <!-- Card 2: Environment DHT22 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-cloud-sun"></i> Ambient Climate</span>
+          <span class="card-status" id="climate-status">DHT22 Connected</span>
+        </div>
+        <div class="climate-split">
+          <div class="climate-column">
+            <span style="font-size: 0.8rem; color: var(--text-secondary)">Temperature</span>
+            <div class="card-value-display">
+              <span class="card-value" id="val-temp">--</span>
+              <span class="card-unit">°C</span>
+            </div>
+          </div>
+          <div class="climate-column">
+            <span style="font-size: 0.8rem; color: var(--text-secondary)">Humidity</span>
+            <div class="card-value-display">
+              <span class="card-value" id="val-hum">--</span>
+              <span class="card-unit">%</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-bar-container">
+          <div class="card-bar" id="bar-temp" style="width: 0%; background-color: var(--warning);"></div>
+        </div>
+      </div>
+
+      <!-- Card 3: Sunlight LDR -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-sun"></i> Light Intensity</span>
+          <span class="card-status" id="light-status">Reading</span>
+        </div>
+        <div class="card-value-display">
+          <span class="card-value" id="val-light">--</span>
+          <span class="card-unit">ADC</span>
+        </div>
+        <div class="card-bar-container">
+          <div class="card-bar" id="bar-light" style="width: 0%; background-color: var(--warning);"></div>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--text-secondary);" id="light-desc">Intensity value</span>
+      </div>
+
+      <!-- Card 4: Water Reservoir -->
+      <div class="card" id="water-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-square-poll-vertical"></i> Supply Tank Level</span>
+          <span class="card-status" id="water-status">--</span>
+        </div>
+        <div class="card-value-display">
+          <span class="card-value" id="val-water">--</span>
+          <span class="card-unit">ADC</span>
+        </div>
+        <div class="card-bar-container">
+          <div class="card-bar" id="bar-water" style="width: 0%; background-color: var(--info);"></div>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--text-secondary);" id="water-desc">Water reserves</span>
+      </div>
+
+    </div>
+
+    <!-- Controls Row -->
+    <div class="control-grid">
+      
+      <!-- Actuators Panel -->
+      <div class="card">
+        <h2 class="panel-title"><i class="fa-solid fa-sliders"></i> Control Console</h2>
+        <div class="control-switches">
+          
+          <!-- Mode Switch -->
+          <div class="switch-group">
+            <div class="switch-label">
+              <h4>System Automation Mode</h4>
+              <p>AUTO matches moisture levels, MANUAL overrides pump state</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="mode-checkbox" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- Pump Switch -->
+          <div class="switch-group">
+            <div class="switch-label">
+              <h4>Irrigation Water Pump</h4>
+              <p id="pump-label-desc">Managed by auto-threshold logic</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pump-checkbox" disabled>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- Refill Action -->
+          <div class="switch-group" style="border: none; padding: 0; background: transparent;">
+            <button class="btn btn-refill" id="btn-refill">
+              <i class="fa-solid fa-fill-drip"></i> Refill Water Reservoir
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Simulation Controller Panel -->
+      <div class="card">
+        <h2 class="panel-title"><i class="fa-solid fa-gamepad"></i> Sandbox Environment Simulation</h2>
+        <p style="font-size: 0.9rem; color: var(--text-secondary)">
+          Alter virtual climate states to verify how the automated irrigation algorithm adapts to environmental stress.
+        </p>
+        
+        <div class="sim-controls">
+          <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">Weather Simulation</span>
+          <div class="btn-group">
+            <button class="btn btn-weather active" data-weather="normal" id="btn-normal">
+              <i class="fa-solid fa-sun"></i> Normal Day
+            </button>
+            <button class="btn btn-weather" data-weather="heatwave" id="btn-heatwave">
+              <i class="fa-solid fa-temperature-arrow-up"></i> Heatwave / Drought
+            </button>
+            <button class="btn btn-weather" data-weather="rain" id="btn-rain">
+              <i class="fa-solid fa-cloud-showers-heavy"></i> Heavy Storm
+            </button>
+          </div>
+          
+          <div style="margin-top: 0.5rem; background: rgba(255,255,255,0.02); padding: 0.8rem; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.06); font-size: 0.8rem; color: var(--text-secondary);">
+            <strong>Dynamic Action:</strong> Wetting rate increases when the pump runs. Dry soil (moisture ADC > 2200) kicks pump ON. Wet soil (<1000) shuts pump OFF. Low reservoir (<800) halts irrigation.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Visual Charts & Retro Terminal Logs -->
+    <div class="visuals-grid">
+      
+      <!-- Telemetry Trend Chart -->
+      <div class="card chart-card">
+        <h2 class="panel-title"><i class="fa-solid fa-chart-line"></i> Live Telemetry History (Last 20 updates)</h2>
+        <div class="chart-container">
+          <canvas id="telemetryChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Monospace Logger Terminal -->
+      <div class="card terminal-card">
+        <div class="terminal-header">
+          <span><i class="fa-solid fa-terminal"></i> Telemetry & Serial Console</span>
+          <span style="font-size: 0.75rem;">Updates every 2s</span>
+        </div>
+        <div class="terminal-logs" id="terminal-logs-container">
+          <!-- Populated by JS -->
+          <div>[00:00:00] [System] Connecting to local telemetry engine...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      <div>IoT-Enabled Smart Agriculture Monitoring System | Course Capstone Portfolio</div>
+      <div style="opacity: 0.7;">Designed with Glassmorphic CSS and background simulation thread</div>
+    </footer>
+
+  </div>
+
+  <script>
+    // --- ChartJS Config ---
+    const ctx = document.getElementById('telemetryChart').getContext('2d');
+    
+    // Custom chart styles matching glassmorphic colors
+    const chartLabels = [];
+    const soilMoistureData = [];
+    const temperatureData = [];
+    const waterLevelData = [];
+
+    const telemetryChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: chartLabels,
+        datasets: [
+          {
+            label: 'Soil Moisture (ADC)',
+            data: soilMoistureData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.05)',
+            borderWidth: 2,
+            tension: 0.3,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Temperature (°C)',
+            data: temperatureData,
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.05)',
+            borderWidth: 2,
+            tension: 0.3,
+            yAxisID: 'y1'
+          },
+          {
+            label: 'Water Reservoir (ADC)',
+            data: waterLevelData,
+            borderColor: '#0ea5e9',
+            backgroundColor: 'rgba(14, 165, 233, 0.05)',
+            borderWidth: 2,
+            tension: 0.3,
+            yAxisID: 'y'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: {
+              color: '#9ca3af',
+              font: { family: 'Outfit', size: 11 }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255, 255, 255, 0.03)' },
+            ticks: { color: '#9ca3af', font: { family: 'Outfit' } }
+          },
+          y: {
+            position: 'left',
+            grid: { color: 'rgba(255, 255, 255, 0.03)' },
+            ticks: { color: '#9ca3af', font: { family: 'Outfit' } },
+            title: { display: true, text: 'ADC Sensor Range', color: '#9ca3af' }
+          },
+          y1: {
+            position: 'right',
+            grid: { drawOnChartArea: false },
+            ticks: { color: '#9ca3af', font: { family: 'Outfit' } },
+            title: { display: true, text: 'Celsius (°C)', color: '#9ca3af' }
+          }
+        }
+      }
+    });
+
+    // --- Dynamic DOM Updating & API Client ---
+    
+    // UI elements
+    const valSoil = document.getElementById('val-soil');
+    const valTemp = document.getElementById('val-temp');
+    const valHum = document.getElementById('val-hum');
+    const valLight = document.getElementById('val-light');
+    const valWater = document.getElementById('val-water');
+    
+    const barSoil = document.getElementById('bar-soil');
+    const barTemp = document.getElementById('bar-temp');
+    const barLight = document.getElementById('bar-light');
+    const barWater = document.getElementById('bar-water');
+
+    const soilStatus = document.getElementById('soil-status');
+    const soilDesc = document.getElementById('soil-desc');
+    const waterStatus = document.getElementById('water-status');
+    const waterDesc = document.getElementById('water-desc');
+    const lightDesc = document.getElementById('light-desc');
+
+    const modeCheckbox = document.getElementById('mode-checkbox');
+    const pumpCheckbox = document.getElementById('pump-checkbox');
+    const pumpLabelDesc = document.getElementById('pump-label-desc');
+    const btnRefill = document.getElementById('btn-refill');
+
+    const terminalContainer = document.getElementById('terminal-logs-container');
+
+    // Polled state variables
+    let currentMode = "AUTO";
+    let isRequesting = false;
+
+    // Fetch live system state
+    async function updateDashboard() {
+      if (isRequesting) return;
+      isRequesting = true;
+
+      try {
+        const res = await fetch('/api/data');
+        const data = await res.json();
+
+        // 1. Update Numeric Values
+        valSoil.textContent = data.soil;
+        valTemp.textContent = data.temp;
+        valHum.textContent = data.hum;
+        valLight.textContent = data.light;
+        valWater.textContent = data.water;
+
+        // 2. Update Progress Bar Percentages
+        // Soil Moisture (ADC values map roughly 400 wet - 4000 dry)
+        // Convert to percentage for display: higher percentage = wetter
+        const soilPercent = Math.max(0, Math.min(100, ((4095 - data.soil) / 3695) * 100));
+        barSoil.style.width = soilPercent + '%';
+
+        // Temperature (DHT22 range roughly -40 to 80, map 0 to 50 for bar)
+        const tempPercent = Math.max(0, Math.min(100, (data.temp / 50) * 100));
+        barTemp.style.width = tempPercent + '%';
+
+        // Light Intensity (0 dark - 4095 bright)
+        const lightPercent = Math.max(0, Math.min(100, (data.light / 4095) * 100));
+        barLight.style.width = lightPercent + '%';
+
+        // Water reservoir level (0 empty - 4095 full)
+        const waterPercent = Math.max(0, Math.min(100, (data.water / 4095) * 100));
+        barWater.style.width = waterPercent + '%';
+
+        // 3. Evaluate Alerts & Dynamic styling
+        // Soil
+        const soilCard = document.getElementById('soil-card');
+        if (data.soil > 2200) {
+          soilStatus.textContent = "CRITICAL: DRY";
+          soilStatus.style.color = "var(--danger)";
+          soilDesc.textContent = "Soil is parched! Immediate irrigation needed.";
+          barSoil.style.backgroundColor = "var(--danger)";
+        } else if (data.soil < 1000) {
+          soilStatus.textContent = "SATURATED";
+          soilStatus.style.color = "var(--info)";
+          soilDesc.textContent = "Sufficient water level. Pump deactivated.";
+          barSoil.style.backgroundColor = "var(--info)";
+        } else {
+          soilStatus.textContent = "HEALTHY";
+          soilStatus.style.color = "var(--primary)";
+          soilDesc.textContent = "Optimal crop watering levels maintained.";
+          barSoil.style.backgroundColor = "var(--primary)";
+        }
+
+        // Water Reservoir
+        const waterCard = document.getElementById('water-card');
+        if (data.water < 800) {
+          waterStatus.textContent = "EMPTY WARNING";
+          waterStatus.style.color = "var(--danger)";
+          waterDesc.textContent = "Reservoir critical level! Pump locked to prevent burn-out.";
+          barWater.style.backgroundColor = "var(--danger)";
+        } else {
+          waterStatus.textContent = `${Math.round(waterPercent)}% Full`;
+          waterStatus.style.color = "var(--info)";
+          waterDesc.textContent = "Water reservoir level within safe working capacity.";
+          barWater.style.backgroundColor = "var(--info)";
+        }
+
+        // Light
+        if (data.light < 500) {
+          lightDesc.textContent = "Dim conditions (Night / Artificial Light required)";
+        } else if (data.light > 3000) {
+          lightDesc.textContent = "Bright sunlight (Optimal photosynthesis activity)";
+        } else {
+          lightDesc.textContent = "Partially shaded environment";
+        }
+
+        // 4. Update Actuator Control Switches
+        currentMode = data.mode;
+        modeCheckbox.checked = (data.mode === "AUTO");
+        pumpCheckbox.checked = (data.pump === "ON");
+
+        if (data.mode === "AUTO") {
+          pumpCheckbox.disabled = true;
+          pumpLabelDesc.innerHTML = `<span style="color:var(--primary); font-weight:600;"><i class="fa-solid fa-robot"></i> Automated Control</span>: ${data.pump === 'ON' ? 'Watering' : 'Idle'}`;
+        } else {
+          pumpCheckbox.disabled = false;
+          pumpLabelDesc.innerHTML = `<span style="color:var(--warning); font-weight:600;"><i class="fa-solid fa-user-gear"></i> Manual Override Enabled</span>: Toggle pump`;
+        }
+
+        // 5. Update Sandbox Weather buttons styling
+        document.querySelectorAll('.btn-weather').forEach(btn => {
+          if (btn.getAttribute('data-weather') === data.weather.toLowerCase()) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        // 6. Append data to Chart
+        const timestampLabel = data.timestamp.split(' ')[1]; // extract HH:MM:SS
+        if (chartLabels.length === 0 || chartLabels[chartLabels.length - 1] !== timestampLabel) {
+          chartLabels.push(timestampLabel);
+          soilMoistureData.push(data.soil);
+          temperatureData.push(data.temp);
+          waterLevelData.push(data.water);
+
+          // Constrain data size to last 20
+          if (chartLabels.length > 20) {
+            chartLabels.shift();
+            soilMoistureData.shift();
+            temperatureData.shift();
+            waterLevelData.shift();
+          }
+          telemetryChart.update('none'); // Update smoothly without full animation reset
+        }
+
+      } catch (err) {
+        console.error("Dashboard poll failed:", err);
+      } finally {
+        isRequesting = false;
+      }
+    }
+
+    // Fetch terminal logging records
+    async function updateLogs() {
+      try {
+        const res = await fetch('/api/logs');
+        const data = await res.json();
+        
+        terminalContainer.innerHTML = '';
+        data.logs.forEach(log => {
+          const logDiv = document.createElement('div');
+          logDiv.textContent = log;
+          
+          // Apply styled coloring for warning logs
+          if (log.includes('[WARNING]')) {
+            logDiv.className = 'warning';
+          } else if (log.includes('[CRITICAL]')) {
+            logDiv.className = 'critical';
+          } else if (log.includes('[UserAction]')) {
+            logDiv.className = 'useraction';
+          }
+          
+          terminalContainer.appendChild(logDiv);
+        });
+
+        // Auto-scroll terminal container to bottom
+        terminalContainer.scrollTop = terminalContainer.scrollHeight;
+      } catch (err) {
+        console.error("Logs poll failed:", err);
+      }
+    }
+
+    // --- Control Input Handlers ---
+    
+    // Toggle Mode (AUTO <-> MANUAL)
+    modeCheckbox.addEventListener('change', async () => {
+      const targetMode = modeCheckbox.checked ? "AUTO" : "MANUAL";
+      try {
+        const res = await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: targetMode })
+        });
+        const updatedData = await res.json();
+        updateDashboard();
+      } catch (err) {
+        console.error("Error setting control mode:", err);
+      }
+    });
+
+    // Toggle Pump (Manual mode only)
+    pumpCheckbox.addEventListener('change', async () => {
+      if (currentMode === "AUTO") return; // Safety guard
+      const targetState = pumpCheckbox.checked ? "ON" : "OFF";
+      try {
+        const res = await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pump: targetState })
+        });
+        const updatedData = await res.json();
+        updateDashboard();
+      } catch (err) {
+        console.error("Error toggling water pump:", err);
+      }
+    });
+
+    // Refill Tank Button
+    btnRefill.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/refill', { method: 'POST' });
+        const updatedData = await res.json();
+        updateDashboard();
+      } catch (err) {
+        console.error("Error refilling reservoir:", err);
+      }
+    });
+
+    // Weather Simulation Button Clicks
+    document.querySelectorAll('.btn-weather').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const weather = btn.getAttribute('data-weather').toUpperCase();
+        try {
+          const res = await fetch('/api/weather', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ weather: weather })
+          });
+          const updatedData = await res.json();
+          updateDashboard();
+        } catch (err) {
+          console.error("Error changing simulation weather:", err);
+        }
+      });
+    });
+
+    // Set polling timers (2 seconds)
+    setInterval(updateDashboard, 2000);
+    setInterval(updateLogs, 2000);
+
+    // Initial triggers
+    updateDashboard();
+    updateLogs();
+
+  </script>
+</body>
+</html>
